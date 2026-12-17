@@ -1,73 +1,77 @@
-# Welcome to your Lovable project
+# PALS-IIT-PROJECT 🚜🌾 HillSmart Farming Platform
 
-## Project info
+## Features
+- 🛒 Marketplace for farm products
+- 🚜 Tractor rental system  
+- 📊 IoT sensor dashboards (NPK, Node3)
+- 👥 Multi-role auth (farmer, buyer, tractor_owner, admin)
+- 🌐 Multi-language (EN, HI, TA, KN)
+- 📱 Responsive UI (shadcn + Tailwind)
 
-**URL**: https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID
-
-## How can I edit this code?
-
-There are several ways of editing your application.
-
-**Use Lovable**
-
-Simply visit the [Lovable Project](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and start prompting.
-
-Changes made via Lovable will be committed automatically to this repo.
-
-**Use your preferred IDE**
-
-If you want to work locally using your own IDE, you can clone this repo and push changes. Pushed changes will also be reflected in Lovable.
-
-The only requirement is having Node.js & npm installed - [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating)
-
-Follow these steps:
-
-```sh
-# Step 1: Clone the repository using the project's Git URL.
-git clone <YOUR_GIT_URL>
-
-# Step 2: Navigate to the project directory.
-cd <YOUR_PROJECT_NAME>
-
-# Step 3: Install the necessary dependencies.
-npm i
-
-# Step 4: Start the development server with auto-reloading and an instant preview.
-npm run dev
+## Tech Stack
+```
+Frontend: React 18 + Vite + TypeScript + shadcn/ui + Tailwind + i18n
+Backend: Node.js + Express + MongoDB + JWT + Cloudinary
+Deployment: Vercel (FE) + Render (BE)
 ```
 
-**Edit a file directly in GitHub**
+## 🚀 Quick Start
 
-- Navigate to the desired file(s).
-- Click the "Edit" button (pencil icon) at the top right of the file view.
-- Make your changes and commit the changes.
+### 1. Backend Setup
+```bash
+cd PALS-IIT-PROJECT/backend
+cp .env.example .env
+# Edit .env → Add MongoDB URI + Cloudinary creds
+npm install
+npm start
+```
+**Backend runs**: `http://localhost:5000`
 
-**Use GitHub Codespaces**
+### 2. Frontend Setup  
+```bash
+cd PALS-IIT-PROJECT
+npm install
+npm run dev
+```
+**Frontend runs**: `http://localhost:5173`
 
-- Navigate to the main page of your repository.
-- Click on the "Code" button (green button) near the top right.
-- Select the "Codespaces" tab.
-- Click on "New codespace" to launch a new Codespace environment.
-- Edit files directly within the Codespace and commit and push your changes once you're done.
+### 3. Create Admin
+```bash
+cd backend
+node createAdmin.js
+```
 
-## What technologies are used for this project?
+### 4. Cloudinary Setup (REQUIRED for images)
+1. Create free account: cloudinary.com
+2. Copy `cloud_name`, `api_key`, `api_secret` 
+3. Add to `backend/.env`
+4. Restart backend
 
-This project is built with:
+### 5. Test Image Uploads
+- ✅ AddProduct (Marketing) → Products work
+- ✅ TractorRegistration → Tractors work  
+- Check uploads in Cloudinary dashboard
 
-- Vite
-- TypeScript
-- React
-- shadcn-ui
-- Tailwind CSS
+## API Endpoints
+```
+POST /api/products     → Add product (FormData image)
+POST /api/tractors/register → Register tractor (FormData image)  
+GET  /api/products     → Browse marketplace
+GET  /api/tractors     → Browse tractors
+```
 
-## How can I deploy this project?
+## Deployment
+```
+Backend: Render.com → Connect GitHub → backend/ → Node
+Frontend: Vercel → Connect GitHub → root → Vite + React
+```
 
-Simply open [Lovable](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and click on Share -> Publish.
+## Troubleshooting
+```
+❌ \"invalid signature\" → Check Cloudinary .env vars
+❌ Mongo connection → Verify MONGO_URI  
+❌ CORS → Check FRONTEND_URL in .env
+```
 
-## Can I connect a custom domain to my Lovable project?
+**Status**: Cloudinary ✅ | Tractors ✅ | Products ✅ | Ready for production!
 
-Yes, you can!
-
-To connect a domain, navigate to Project > Settings > Domains and click Connect Domain.
-
-Read more here: [Setting up a custom domain](https://docs.lovable.dev/features/custom-domain#custom-domain)

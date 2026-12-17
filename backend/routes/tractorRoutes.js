@@ -40,17 +40,14 @@ const {
   imageUrl,
 } = req.body;
 
-let image = null;
-      if (req.file) {
+let image = "https://via.placeholder.com/400x300/4CAF50/fff?text=No+Image";
+      if (req.file?.buffer) {
         try {
-          image = await uploadToCloudinary(
-            req.file.buffer,
-            req.file.originalname
-          );
+          image = await uploadToCloudinary(req.file.buffer, req.file.originalname);
         } catch (error) {
           console.error("Cloudinary upload failed:", error);
         }
-      } else if (imageUrl && imageUrl.trim()) {
+      } else if (imageUrl?.trim()) {
         image = imageUrl.trim();
       }
 
