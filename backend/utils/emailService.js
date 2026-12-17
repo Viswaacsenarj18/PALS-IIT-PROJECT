@@ -1,42 +1,102 @@
 import nodemailer from "nodemailer";
 import dotenv from "dotenv";
+
 dotenv.config();
 
-/* =========================================================
-   CHECK EMAIL ENV VARIABLES
-========================================================= */
+const EMAIL_USER = process.env.EMAIL_USER?.trim();
+const EMAIL_PASSWORD =
+  process.env.EMAIL_PASSWORD?.trim() || process.env.EMAIL_PASS?.trim();
+const EMAIL_HOST = process.env.EMAIL_HOST?.trim() || "smtp.gmail.com";
+const configuredPort = Number(process.env.EMAIL_PORT || 587);
+const EMAIL_PORT = Number.isInteger(configuredPort) ? configuredPort : 587;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const transporter =
+  EMAIL_USER && EMAIL_PASSWORD
+    ? nodemailer.createTransport({
+        host: EMAIL_HOST,
+        port: EMAIL_PORT,
+        secure: EMAIL_PORT === 465,
+        auth: {
+          user: EMAIL_USER,
+          pass: EMAIL_PASSWORD,
+        },
+        connectionTimeout: 10000,
+        greetingTimeout: 10000,
+        socketTimeout: 20000,
+      })
+    : null;
 
-if (!process.env.EMAIL_USER || !process.env.EMAIL_PASSWORD) {
-  console.warn("⚠️ Email credentials missing in .env");
+const escapeHtml = (value) =>
+  String(value ?? "").replace(/[&<>"']/g, (character) => {
+    const entities = {
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;",
+    };
+    return entities[character];
+  });
+
+const formatDate = (value) =>
+  new Date(value).toLocaleString("en-IN", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Asia/Kolkata",
+  });
+
+if (!transporter) {
+  console.warn(
+    "Email notifications are disabled: configure EMAIL_USER and EMAIL_PASSWORD (or EMAIL_PASS)."
+  );
+} else {
+  transporter.verify((error) => {
+    if (error) {
+      console.error("Email transporter verification failed:", error.message);
+    } else {
+      console.log("Email transporter ready.");
+    }
+  });
 }
 
-/* =========================================================
-   NODEMAILER TRANSPORTER
-========================================================= */
-
-const transporter = nodemailer.createTransport({
-  service: "gmail",
-  auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASSWORD,
-  },
-});
-
-/* =========================================================
-   VERIFY EMAIL CONNECTION
-========================================================= */
-
-transporter.verify((error, success) => {
-  if (error) {
-    console.error("❌ Email transporter error:", error);
-  } else {
-    console.log("✅ Email transporter ready!");
+const sendEmail = async ({ to, subject, html, text }, emailType) => {
+  if (!transporter || !EMAIL_USER) {
+    console.error(`${emailType} email not sent: email service is not configured.`);
+    return false;
   }
-});
 
-/* =========================================================
-   TRACTOR REGISTRATION EMAIL
-========================================================= */
+  if (!EMAIL_PATTERN.test(String(to || "").trim())) {
+    console.error(`${emailType} email not sent: recipient address is invalid.`);
+    return false;
+  }
+
+  try {
+    const result = await transporter.sendMail({
+      from: `"HillSmart" <${EMAIL_USER}>`,
+      to: String(to).trim(),
+      subject,
+      html,
+      text,
+    });
+
+    const accepted = result.accepted || [];
+    if (
+      !accepted.some(
+        (recipient) =>
+          String(recipient).trim().toLowerCase() === String(to).trim().toLowerCase()
+      )
+    ) {
+      console.error(`${emailType} email was rejected by the mail server.`);
+      return false;
+    }
+
+    console.log(`${emailType} email sent to ${String(to).trim()}.`);
+    return true;
+  } catch (error) {
+    console.error(`${emailType} email failed:`, error.message);
+    return false;
+  }
+};
 
 export const sendRegistrationEmail = async ({
   ownerName,
@@ -46,137 +106,150 @@ export const sendRegistrationEmail = async ({
   horsepower,
   fuelType,
 }) => {
-  try {
-    console.log(`📧 Sending registration email to ${email}`);
+  const safeOwnerName = escapeHtml(ownerName);
+  const safeModel = escapeHtml(model);
+  const safeTractorNumber = escapeHtml(tractorNumber);
+  const safeFuelType = escapeHtml(fuelType);
+  const safeHorsepower = escapeHtml(horsepower);
 
-    await transporter.sendMail({
-      from: `"Green Field Hub" <${process.env.EMAIL_USER}>`,
+  return sendEmail(
+    {
       to: email,
-      subject: "🚜 Tractor Registration Successful",
-
+      subject: "HillSmart tractor registration confirmation",
+      text: `Hello ${ownerName}, your ${model} (${tractorNumber}) has been registered on HillSmart.`,
       html: `
-      <h2>🚜 Tractor Registered Successfully</h2>
-
-      <p>Hello <b>${ownerName}</b>,</p>
-
-      <p>Your tractor has been successfully registered.</p>
-
-      <ul>
-        <li><b>Model:</b> ${model}</li>
-        <li><b>Number:</b> ${tractorNumber}</li>
-        <li><b>Horsepower:</b> ${horsepower} HP</li>
-        <li><b>Fuel Type:</b> ${fuelType}</li>
-      </ul>
-
-      <p>Thank you for using <b>Green Field Hub</b>.</p>
+        <div style="font-family:Arial,sans-serif;max-width:600px;margin:auto">
+          <h2>Tractor registered successfully</h2>
+          <p>Hello <strong>${safeOwnerName}</strong>,</p>
+          <p>Your tractor has been registered on HillSmart.</p>
+          <ul>
+            <li><strong>Model:</strong> ${safeModel}</li>
+            <li><strong>Registration number:</strong> ${safeTractorNumber}</li>
+            <li><strong>Horsepower:</strong> ${safeHorsepower} HP</li>
+            <li><strong>Fuel type:</strong> ${safeFuelType}</li>
+          </ul>
+        </div>
       `,
-    });
-
-    console.log(`✅ Registration email sent to ${email}`);
-
-  } catch (error) {
-    console.error("❌ Registration email failed:", error.message);
-  }
+    },
+    "Tractor registration"
+  );
 };
-
-/* =========================================================
-   TRACTOR RENTAL EMAIL (OWNER)
-========================================================= */
 
 export const sendRentalConfirmationEmail = async ({
   ownerEmail,
   ownerName,
+  ownerPhone,
   renterName,
   renterEmail,
-  ownerPhone,
   model,
   tractorNumber,
   totalCost,
+  startDate,
+  endDate,
+  rentalType,
+  duration,
 }) => {
-  try {
-    console.log(`📧 Sending rental email to ${ownerEmail}`);
+  const safeOwnerName = escapeHtml(ownerName);
+  const safeOwnerPhone = escapeHtml(ownerPhone);
+  const safeRenterName = escapeHtml(renterName);
+  const safeRenterEmail = escapeHtml(renterEmail);
+  const safeModel = escapeHtml(model);
+  const safeTractorNumber = escapeHtml(tractorNumber);
+  const safeTotalCost = escapeHtml(totalCost);
+  const safeRentalType = escapeHtml(rentalType);
+  const safeDuration = escapeHtml(duration);
+  const safeStartDate = escapeHtml(formatDate(startDate));
+  const safeEndDate = escapeHtml(formatDate(endDate));
 
-    await transporter.sendMail({
-      from: `"Green Field Hub" <${process.env.EMAIL_USER}>`,
+  const ownerEmailSent = sendEmail(
+    {
       to: ownerEmail,
-      subject: "🚜 New Tractor Rental",
-
+      subject: "HillSmart: your tractor has been rented",
+      text: `${renterName} rented your ${model} (${tractorNumber}). Contact: ${renterEmail}. Total: INR ${totalCost}.`,
       html: `
-      <div style="font-family: Arial, sans-serif">
-
-      <h2>New Tractor Rental</h2>
-
-      <p>Hello <b>${ownerName.toUpperCase()}</b>,</p>
-
-      <p>
-      <b>Farmer:</b> ${renterName} & ${ownerPhone || "Phone Not Provided"} (${renterEmail})
-      </p>
-
-      <p>
-      <b>Tractor:</b> ${model} (${tractorNumber})
-      </p>
-
-      <p>
-      <b>Total:</b> ₹${totalCost}
-      </p>
-
-      </div>
+        <div style="font-family:Arial,sans-serif;max-width:600px;margin:auto">
+          <h2>New tractor rental</h2>
+          <p>Hello <strong>${safeOwnerName}</strong>,</p>
+          <p>Your tractor has been rented.</p>
+          <ul>
+            <li><strong>Renter:</strong> ${safeRenterName}</li>
+            <li><strong>Renter email:</strong> ${safeRenterEmail}</li>
+            <li><strong>Tractor:</strong> ${safeModel} (${safeTractorNumber})</li>
+            <li><strong>Rental:</strong> ${safeDuration} ${safeRentalType}</li>
+            <li><strong>Start:</strong> ${safeStartDate}</li>
+            <li><strong>End:</strong> ${safeEndDate}</li>
+            <li><strong>Total:</strong> INR ${safeTotalCost}</li>
+          </ul>
+        </div>
       `,
-    });
+    },
+    "Owner rental confirmation"
+  );
 
-    console.log(`✅ Rental email sent to ${ownerEmail}`);
+  const renterEmailSent =
+    String(ownerEmail).trim().toLowerCase() ===
+    String(renterEmail).trim().toLowerCase()
+      ? ownerEmailSent
+      : sendEmail(
+          {
+            to: renterEmail,
+            subject: "HillSmart: tractor rental confirmed",
+            text: `Your rental of ${model} (${tractorNumber}) is confirmed. Owner: ${ownerName}, ${ownerPhone}. Total: INR ${totalCost}.`,
+            html: `
+              <div style="font-family:Arial,sans-serif;max-width:600px;margin:auto">
+                <h2>Your tractor rental is confirmed</h2>
+                <p>Hello <strong>${safeRenterName}</strong>,</p>
+                <ul>
+                  <li><strong>Tractor:</strong> ${safeModel} (${safeTractorNumber})</li>
+                  <li><strong>Owner:</strong> ${safeOwnerName}</li>
+                  <li><strong>Owner phone:</strong> ${safeOwnerPhone || "Not provided"}</li>
+                  <li><strong>Owner email:</strong> ${escapeHtml(ownerEmail)}</li>
+                  <li><strong>Rental:</strong> ${safeDuration} ${safeRentalType}</li>
+                  <li><strong>Start:</strong> ${safeStartDate}</li>
+                  <li><strong>End:</strong> ${safeEndDate}</li>
+                  <li><strong>Total:</strong> INR ${safeTotalCost}</li>
+                </ul>
+              </div>
+            `,
+          },
+          "Renter rental confirmation"
+        );
 
-  } catch (error) {
-    console.error("❌ Rental email failed:", error.message);
-  }
+  const [ownerSent, renterSent] = await Promise.all([
+    ownerEmailSent,
+    renterEmailSent,
+  ]);
+
+  return {
+    ownerEmailSent: ownerSent,
+    renterEmailSent: renterSent,
+    allSent: ownerSent && renterSent,
+  };
 };
 
-/* =========================================================
-   PASSWORD RESET EMAIL
-========================================================= */
-
-export const sendPasswordResetEmail = async ({
-  email,
-  name,
-  resetUrl,
-}) => {
-  try {
-    console.log(`📧 Sending password reset email to ${email}`);
-
-    await transporter.sendMail({
-      from: `"Green Field Hub" <${process.env.EMAIL_USER}>`,
+export const sendPasswordResetEmail = async ({ email, name, resetUrl }) => {
+  const safeName = escapeHtml(name);
+  const safeResetUrl = escapeHtml(resetUrl);
+  const sent = await sendEmail(
+    {
       to: email,
-      subject: "🔐 Password Reset Request",
-
+      subject: "HillSmart password reset request",
+      text: `Hello ${name}, use this link to reset your password. The link expires in 15 minutes: ${resetUrl}`,
       html: `
-      <div style="font-family: Arial; max-width:600px; margin:auto">
-
-      <h2>Password Reset Request</h2>
-
-      <p>Hello <b>${name}</b>,</p>
-
-      <p>You requested a password reset.</p>
-
-      <p>Click the button below:</p>
-
-      <a href="${resetUrl}" 
-      style="background:#16a34a;color:white;padding:12px 24px;
-      text-decoration:none;border-radius:6px;">
-      Reset Password
-      </a>
-
-      <p style="margin-top:20px;font-size:12px;color:#888">
-      Link expires in 15 minutes.
-      </p>
-
-      </div>
+        <div style="font-family:Arial,sans-serif;max-width:600px;margin:auto">
+          <h2>Password reset request</h2>
+          <p>Hello <strong>${safeName}</strong>,</p>
+          <p>You requested a password reset. This link expires in 15 minutes.</p>
+          <a href="${safeResetUrl}" style="background:#16834b;color:white;padding:12px 24px;text-decoration:none;border-radius:6px">
+            Reset password
+          </a>
+        </div>
       `,
-    });
+    },
+    "Password reset"
+  );
 
-    console.log(`✅ Password reset email sent to ${email}`);
-
-  } catch (error) {
-    console.error("❌ Password reset email failed:", error.message);
-    throw error;
+  if (!sent) {
+    throw new Error("Password reset email could not be sent.");
   }
 };

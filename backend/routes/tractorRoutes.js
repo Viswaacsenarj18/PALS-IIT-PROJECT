@@ -101,16 +101,21 @@ let image = "https://via.placeholder.com/400x300/4CAF50/fff?text=No+Image";
 
       const savedTractor = await tractor.save();
 
-      sendRegistrationEmail({
+      const emailSent = await sendRegistrationEmail({
         ownerName: savedTractor.ownerName,
         email: savedTractor.email,
         model: savedTractor.model,
         tractorNumber: savedTractor.tractorNumber,
-      }).catch(() => {});
+        horsepower: savedTractor.horsepower,
+        fuelType: savedTractor.fuelType,
+      });
 
       res.status(201).json({
         success: true,
-        message: "Tractor registered successfully",
+        message: emailSent
+          ? "Tractor registered successfully. Confirmation email sent."
+          : "Tractor registered successfully, but the confirmation email could not be sent. Check the email service configuration.",
+        emailSent,
         data: savedTractor,
       });
     } catch (error) {
@@ -300,7 +305,15 @@ router.post(
       }
 
       // ✅ FIX 5: Use renterEmail from body if provided, fallback to logged-in user's email
-      const resolvedRenterEmail = renterEmail?.trim() || req.user.email;
+      const resolvedRenterEmail = String(renterEmail || req.user.email || "")
+        .trim()
+        .toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(resolvedRenterEmail)) {
+        return res.status(400).json({
+          success: false,
+          message: "A valid renter email is required to send the rental confirmation.",
+        });
+      }
 
       const booking = new TractorBooking({
         tractorId: tractor._id,
@@ -326,23 +339,27 @@ router.post(
       tractor.isAvailable = false;
       await tractor.save();
 
-      sendRentalConfirmationEmail({
+      const emailDelivery = await sendRentalConfirmationEmail({
         ownerEmail: tractor.email,
         ownerName: tractor.ownerName,
+        ownerPhone: tractor.phone,
         renterName,
         renterEmail: resolvedRenterEmail,
         model: tractor.model,
         tractorNumber: tractor.tractorNumber,
-        totalCost,
+        totalCost: booking.totalCost,
         startDate: startDateObj,
         endDate,
         rentalType,
-        duration,
-      }).catch(() => {});
+        duration: booking.duration,
+      });
 
       res.status(200).json({
         success: true,
-        message: "Rental confirmed successfully",
+        message: emailDelivery.allSent
+          ? "Rental confirmed. Confirmation emails were sent to the owner and renter."
+          : "Rental confirmed, but one or more confirmation emails could not be sent. Check the email service configuration.",
+        emailDelivery,
         data: booking,
       });
     } catch (error) {

@@ -219,13 +219,16 @@ const RentTractor = () => {
       const data = await res.json();
 
       if (res.ok && data.success) {
-        setSuccess("✅ Rental confirmed! Confirmation emails sent.");
+        setSuccess(data.message || "Rental confirmed.");
         setTimeout(() => navigate("/rent-tractor"), 2500);
       } else {
         setError(data.message || "Failed to confirm rental.");
       }
-    } catch (err: any) {
-      setError("Network error: " + err.message);
+    } catch (error) {
+      setError(
+        "Network error: " +
+          (error instanceof Error ? error.message : "Unknown error")
+      );
     } finally {
       setSubmitting(false);
     }
