@@ -190,9 +190,9 @@ const TractorRegistration = () => {
         throw new Error(data.message || "Registration failed");
       }
 
-    } catch (error: any) {
+    } catch (error) {
       console.error("Error:", error);
-      toast.error(error.message || t("backendNotReachable"));
+      toast.error(error instanceof Error ? error.message : t("backendNotReachable"));
     } finally {
       setIsSubmitting(false);
     }

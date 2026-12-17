@@ -13,6 +13,7 @@ import {
 const router = express.Router();
 
 const isValidId = (id) => mongoose.Types.ObjectId.isValid(id);
+const FUEL_TYPES = ["Diesel", "Petrol", "Bio-Diesel", "Electric"];
 
 ////////////////////////////////////////////////////////////
 // REGISTER TRACTOR
@@ -51,29 +52,47 @@ let image = "https://via.placeholder.com/400x300/4CAF50/fff?text=No+Image";
         image = imageUrl.trim();
       }
 
-if (
-        !ownerName || !email || !phone || !location || !model ||
-        !tractorNumber || !horsepower || !fuelType || !rentPerHour || !rentPerDay || 
-        Number(horsepower) <= 0 || Number(rentPerHour) <= 0 || Number(rentPerDay) <= 0 ||
-        !image
-      ) {
-        return res.status(400).json({
-          success: false,
-          message: "Missing or invalid required tractor fields (incl. image)",
-        });
-      }
-
-      const tractor = new Tractor({
+      const horsepowerValue = Number(horsepower);
+      const hourlyRate = Number(rentPerHour);
+      const dailyRate = Number(rentPerDay);
+      const requiredFields = [
         ownerName,
         email,
         phone,
         location,
         model,
-        tractorNumber: tractorNumber.toUpperCase().trim(),
-        horsepower: Number(horsepower),
+        tractorNumber,
         fuelType,
-        rentPerHour: Number(rentPerHour),
-        rentPerDay: Number(rentPerDay),
+      ];
+
+      if (
+        requiredFields.some((value) => typeof value !== "string" || !value.trim()) ||
+        !Number.isFinite(horsepowerValue) ||
+        horsepowerValue <= 0 ||
+        !Number.isFinite(hourlyRate) ||
+        hourlyRate <= 0 ||
+        !Number.isFinite(dailyRate) ||
+        dailyRate <= 0 ||
+        !FUEL_TYPES.includes(fuelType) ||
+        !image
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Please check the tractor details and try again.",
+        });
+      }
+
+      const tractor = new Tractor({
+        ownerName: ownerName.trim(),
+        email: email.trim().toLowerCase(),
+        phone: phone.trim(),
+        location: location.trim(),
+        model: model.trim(),
+        tractorNumber: tractorNumber.toUpperCase().trim(),
+        horsepower: horsepowerValue,
+        fuelType,
+        rentPerHour: hourlyRate,
+        rentPerDay: dailyRate,
         isAvailable,
         image: image,
         registeredBy: req.user._id,
@@ -96,6 +115,30 @@ if (
       });
     } catch (error) {
       console.error("Register tractor error:", error);
+
+      if (error?.code === 11000) {
+        const duplicateField = Object.keys(error.keyPattern || {})[0];
+        const message =
+          duplicateField === "tractorNumber"
+            ? "A tractor with this registration number already exists."
+            : duplicateField === "email"
+              ? "This email is already linked to a tractor. Please redeploy the latest backend to allow multiple tractors per owner."
+              : "A tractor with these details already exists.";
+
+        return res.status(409).json({
+          success: false,
+          message,
+          field: duplicateField,
+        });
+      }
+
+      if (error?.name === "ValidationError") {
+        return res.status(400).json({
+          success: false,
+          message: "Some tractor details are invalid. Please check the form and try again.",
+        });
+      }
+
       res.status(500).json({
         success: false,
         message: "Failed to register tractor",
