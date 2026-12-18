@@ -6,6 +6,7 @@ import { protect, authorizeRoles } from "../middleware/authMiddleware.js";
 import upload, { uploadToCloudinary } from "../middleware/multerConfig.js";
 
 import {
+  getEmailDeliveryError,
   sendRegistrationEmail,
   sendRentalConfirmationEmail,
 } from "../utils/emailService.js";
@@ -129,6 +130,7 @@ let image = "https://via.placeholder.com/400x300/4CAF50/fff?text=No+Image";
           ? "Tractor registered successfully. Confirmation email sent."
           : "Tractor registered successfully, but the confirmation email could not be sent. Check the email service configuration.",
         emailSent,
+        emailError: emailSent ? undefined : getEmailDeliveryError(),
         data: savedTractor,
       });
     } catch (error) {

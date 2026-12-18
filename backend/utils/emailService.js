@@ -31,6 +31,10 @@ const transporter =
       })
     : null;
 
+let lastEmailError = null;
+
+export const getEmailDeliveryError = () => lastEmailError;
+
 const escapeHtml = (value) =>
   String(value ?? "").replace(/[&<>"']/g, (character) => {
     const entities = {
@@ -51,14 +55,18 @@ const formatDate = (value) =>
   });
 
 if (!transporter) {
+  lastEmailError =
+    "Email service is not configured. Set EMAIL_USER and EMAIL_PASSWORD.";
   console.warn(
     "Email notifications are disabled: configure EMAIL_USER and EMAIL_PASSWORD (or EMAIL_PASS)."
   );
 } else {
   transporter.verify((error) => {
     if (error) {
+      lastEmailError = `SMTP verification failed: ${error.code || error.message}`;
       console.error("Email transporter verification failed:", error.message);
     } else {
+      lastEmailError = null;
       console.log("Email transporter ready.");
     }
   });
@@ -66,11 +74,14 @@ if (!transporter) {
 
 const sendEmail = async ({ to, subject, html, text }, emailType) => {
   if (!transporter || !EMAIL_USER) {
+    lastEmailError =
+      "Email service is not configured. Set EMAIL_USER and EMAIL_PASSWORD.";
     console.error(`${emailType} email not sent: email service is not configured.`);
     return false;
   }
 
   if (!EMAIL_PATTERN.test(String(to || "").trim())) {
+    lastEmailError = "Recipient email address is invalid.";
     console.error(`${emailType} email not sent: recipient address is invalid.`);
     return false;
   }
@@ -91,13 +102,16 @@ const sendEmail = async ({ to, subject, html, text }, emailType) => {
           String(recipient).trim().toLowerCase() === String(to).trim().toLowerCase()
       )
     ) {
+      lastEmailError = "The mail server rejected the recipient.";
       console.error(`${emailType} email was rejected by the mail server.`);
       return false;
     }
 
+    lastEmailError = null;
     console.log(`${emailType} email sent to ${String(to).trim()}.`);
     return true;
   } catch (error) {
+    lastEmailError = `SMTP send failed: ${error.code || error.message}`;
     console.error(`${emailType} email failed:`, error.message);
     return false;
   }
