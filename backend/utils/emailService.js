@@ -1,12 +1,17 @@
 import nodemailer from "nodemailer";
 import dotenv from "dotenv";
+import { fileURLToPath } from "url";
 
-dotenv.config();
+dotenv.config({ path: fileURLToPath(new URL("../.env", import.meta.url)) });
 
 const EMAIL_USER = process.env.EMAIL_USER?.trim();
-const EMAIL_PASSWORD =
-  process.env.EMAIL_PASSWORD?.trim() || process.env.EMAIL_PASS?.trim();
 const EMAIL_HOST = process.env.EMAIL_HOST?.trim() || "smtp.gmail.com";
+const rawEmailPassword =
+  process.env.EMAIL_PASSWORD?.trim() || process.env.EMAIL_PASS?.trim() || "";
+const EMAIL_PASSWORD =
+  EMAIL_HOST.toLowerCase().includes("gmail")
+    ? rawEmailPassword.replace(/\s+/g, "")
+    : rawEmailPassword;
 const configuredPort = Number(process.env.EMAIL_PORT || 587);
 const EMAIL_PORT = Number.isInteger(configuredPort) ? configuredPort : 587;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
