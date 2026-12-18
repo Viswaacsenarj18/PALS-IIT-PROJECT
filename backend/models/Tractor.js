@@ -18,6 +18,7 @@ const tractorSchema = new mongoose.Schema(
     rentPerDay: { type: Number, required: true },
     isAvailable: { type: Boolean, default: true },
     image: { type: String, default: null },
+    registeredBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
   },
   { timestamps: true }
 );

@@ -82,6 +82,11 @@ let image = "https://via.placeholder.com/400x300/4CAF50/fff?text=No+Image";
         });
       }
 
+      const normalizedAvailability =
+        typeof isAvailable === "string"
+          ? isAvailable.toLowerCase() === "true"
+          : Boolean(isAvailable);
+
       const tractor = new Tractor({
         ownerName: ownerName.trim(),
         email: email.trim().toLowerCase(),
@@ -93,7 +98,7 @@ let image = "https://via.placeholder.com/400x300/4CAF50/fff?text=No+Image";
         fuelType,
         rentPerHour: hourlyRate,
         rentPerDay: dailyRate,
-        isAvailable,
+        isAvailable: normalizedAvailability,
         image: image,
         registeredBy: req.user._id,
       });
@@ -154,7 +159,10 @@ let image = "https://via.placeholder.com/400x300/4CAF50/fff?text=No+Image";
 
       res.status(500).json({
         success: false,
-        message: "Failed to register tractor",
+        message:
+          process.env.NODE_ENV === "production"
+            ? "Failed to register tractor"
+            : error?.message || "Failed to register tractor",
       });
     }
   }
